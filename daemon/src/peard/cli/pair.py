@@ -7,7 +7,7 @@ import typer
 from pyatv.const import Protocol
 from pyatv.interface import BaseConfig
 from rich.console import Console
-from typer import Option
+from typer import Option, Argument
 
 from peard.cli.ui import new_tv_table, select_from_table, spinner
 from peard.core import pairing
@@ -20,6 +20,7 @@ def command(
     timeout: Annotated[
         int, Option("--timeout", "-t", help="How many seconds to scan for TVs.")
     ] = 5,
+    identifier: Annotated[str | None, Option("--identifier", "-i", help="The identifier for the device, if known.")] = None
 ):
     """Pairs with an Apple TV on the local network.
 
@@ -40,7 +41,7 @@ def command(
 
     with spinner("Scanning for TVs. Please wait..."):
         # Typer commands are synchronous, so run the async scan in its own event loop.
-        tvs = asyncio.run(scan(timeout))
+        tvs = asyncio.run(scan(timeout=timeout, identifier=identifier))
 
     if len(tvs) == 0:
         print("No Apple TVs found!")

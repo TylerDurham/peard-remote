@@ -154,25 +154,34 @@ peard list    # without mDNS, shows every TV as offline
 The daemon and `peard key` scan for the TV too, to connect to it.
 
 When you scan, Apple TVs reply straight to your computer, so rules that only allow the mDNS
-multicast address (`224.0.0.251`), such as firewalld's `mdns` service, aren't enough. Use
-the commands for the firewall you have:
+multicast address (`224.0.0.251`), such as firewalld's `mdns` service, aren't enough. Some
+replies also come *from* port 5353 and go to a random high port, so a firewall needs two
+rules: one for traffic to `5353/udp`, and one for traffic from it. The random ports are
+`32768-60999` on most Linux systems; to check yours, run
+`cat /proc/sys/net/ipv4/ip_local_port_range`.
+
+Use the commands for the firewall you have:
 
 **ufw** (Ubuntu, Mint, CachyOS)
 
 ```sh
 sudo ufw allow 5353/udp comment 'mDNS'
+sudo ufw allow proto udp from any port 5353 to any port 32768:60999 comment 'mDNS replies'
 ```
 
-Or, more securely, only allow your own network (change `192.168.1.0/24` to match yours):
+Or, more securely, only allow your own network (change `192.168.1.0/24` to match yours, and
+repeat for each network your TVs are on):
 
 ```sh
 sudo ufw allow from 192.168.1.0/24 to any port 5353 proto udp comment 'mDNS'
+sudo ufw allow proto udp from 192.168.1.0/24 port 5353 to any port 32768:60999 comment 'mDNS replies'
 ```
 
 **firewalld** (Fedora, RHEL, openSUSE)
 
 ```sh
 sudo firewall-cmd --permanent --add-port=5353/udp
+sudo firewall-cmd --permanent --add-source-port=5353/udp
 sudo firewall-cmd --reload
 ```
 
@@ -181,13 +190,19 @@ sudo firewall-cmd --reload
 
 ```sh
 sudo nft insert rule inet filter input udp dport 5353 accept
+sudo nft insert rule inet filter input udp sport 5353 udp dport 32768-60999 accept
 ```
 
 **iptables**
 
 ```sh
 sudo iptables -I INPUT -p udp --dport 5353 -j ACCEPT
+sudo iptables -I INPUT -p udp --sport 5353 --dport 32768:60999 -j ACCEPT
 ```
+
+The rules for replies trust the source port, which any device on your network could fake to
+reach those ports. Limiting them to your own network, as in the second ufw example, keeps
+that small.
 
 The `nft` and `iptables` rules are lost on reboot unless you save them, for example in
 `/etc/nftables.conf` or with your distribution's iptables service.

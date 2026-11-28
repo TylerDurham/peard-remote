@@ -7,7 +7,7 @@ import typer
 from pyatv.const import Protocol
 from pyatv.interface import BaseConfig
 from rich.console import Console
-from typer import Option, Argument
+from typer import Option
 
 from peard.cli.ui import new_tv_table, select_from_table, spinner
 from peard.core import pairing
